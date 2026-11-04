@@ -1,4 +1,11 @@
 { config, pkgs, ... }:
+let
+  # latexindent indenta con TAB por defecto; esto lo alinea con tu
+  # preferencia de 2 espacios. texlab lo recibe con la opción latexindent.local
+  latexindentYaml = pkgs.writeText "latexindent.yaml" ''
+    defaultIndent: "  "
+  '';
+in
 {
   programs.neovim = {
     withRuby = false;
@@ -15,6 +22,11 @@
       jdt-language-server            # Java
       lua-language-server
       nil                            # Nix
+
+      # LaTeX: texlab (LSP) + chktex (linter) + latexindent (formateador).
+      # chktex y latexindent viven dentro de TeX Live, no son paquetes sueltos.
+      texlab
+      (texlive.withPackages (ps: with ps; [ chktex latexindent ]))
     ];
 
     plugins = with pkgs.vimPlugins; [
@@ -62,7 +74,11 @@
       vim.opt.cursorline = false
       vim.opt.signcolumn = "yes"
       vim.opt.guicursor = "n-v-c:ver25,i-ci-ve:ver25,r-cr:hor20,o:hor50"
-      vim.opt.clipboard = "unnamedplus"
+      -- OJO: NO usar clipboard = "unnamedplus". Con eso, TODO borrado
+      -- (d, x, dd, c, s, pegar sobre una selección...) termina en el
+      -- portapapeles del sistema y pisa lo que ya tenías copiado. El
+      -- copiado al portapapeles es explícito: ver el bloque "portapapeles
+      -- del sistema" más abajo.
       vim.opt.scrolloff = 0
       vim.opt.sidescrolloff = 0
 
@@ -549,14 +565,41 @@
       })
 
       -- portapapeles del sistema
-      map("v", "d", '"+d')
-      map("v", "x", '"+d')
-      map("v", "<BS>", '"+d')
-      map("v", "<Del>", '"+d')
-      map("v", "y", '"+y')
-      map("v", "<C-c>", '"+y')
-      map("n", "<C-v>", '"+p')
-      map("i", "<C-v>", '<Esc>"+pi')
+      -- Regla: COPIAR (y / Ctrl+C) y CORTAR (Ctrl+X) escriben al
+      -- portapapeles; BORRAR (d, x, Backspace, Supr) no lo toca.
+
+      -- Todo yank sin registro explícito (yy, yw, y en Visual...) también
+      -- va al portapapeles del sistema; los borrados no, porque su
+      -- operador es "d"/"c", no "y".
+      vim.api.nvim_create_autocmd("TextYankPost", {
+        callback = function()
+          local ev = vim.v.event
+          if ev.operator == "y" and ev.regname == "" then
+            vim.fn.setreg("+", ev.regcontents, ev.regtype)
+          end
+        end,
+      })
+
+      -- Borrar en Visual: al registro agujero negro, sin tocar nada.
+      for _, key in ipairs({ "d", "x", "<BS>", "<Del>" }) do
+        map("v", key, '"_d', { desc = "Borrar sin copiar" })
+      end
+
+      map("v", "<C-c>", '"+y', { desc = "Copiar" })
+      map("v", "<C-x>", '"+d', { desc = "Cortar" })
+
+      -- Ctrl+V en Visual reemplaza la selección con el portapapeles (como
+      -- VSCode). "P" en Visual no sobrescribe el registro, así que el
+      -- portapapeles queda intacto para pegar de nuevo. Esto pisa el
+      -- Visual-bloque de Ctrl+V; para eso sigue disponible Ctrl+Q.
+      map("v", "<C-v>", '"+P', { desc = "Pegar sobre la selección" })
+
+      map("n", "<C-v>", '"+p', { desc = "Pegar" })
+      -- <C-r><C-o>+ inserta el registro literal, en la posición exacta del
+      -- cursor y sin autoindent. El anterior (<Esc>"+pi) fallaba en la
+      -- columna 0 (pegaba un carácter después) y dejaba el cursor una
+      -- columna antes del final de lo pegado.
+      map("i", "<C-v>", "<C-r><C-o>+", { desc = "Pegar" })
 
       -- ==========================================================
       -- Autocompletado
@@ -604,10 +647,30 @@
       vim.lsp.config("lua_ls", { capabilities = caps })
       vim.lsp.config("nil_ls", { capabilities = caps })
 
+      -- LaTeX: texlab da diagnósticos (labels/citas indefinidas), chktex
+      -- como linter y latexindent como formateador. Todo entra por el LSP,
+      -- así que <leader>cf y :Format ya lo usan sin cambios extra.
+      vim.lsp.config("texlab", {
+        capabilities = caps,
+        settings = {
+          texlab = {
+            -- el autoguardado (700 ms) dispara didSave, y con eso chktex
+            -- corre prácticamente en vivo sin necesitar onEdit
+            chktex = { onOpenAndSave = true, onEdit = false },
+            latexFormatter = "latexindent",
+            bibtexFormatter = "texlab",
+            latexindent = { ["local"] = "${latexindentYaml}" },
+            -- no compilar al guardar: tú ya compilas por tu lado
+            build = { onSave = false },
+          },
+        },
+      })
+
       vim.lsp.enable("pyright")
       vim.lsp.enable("ts_ls")
       vim.lsp.enable("lua_ls")
       vim.lsp.enable("nil_ls")
+      vim.lsp.enable("texlab")
 
       -- Java (jdtls) va aparte con nvim-jdtls: a diferencia de los
       -- servidores de arriba, jdtls necesita su propio "workspace" de
