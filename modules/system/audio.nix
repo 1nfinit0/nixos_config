@@ -22,5 +22,39 @@ in
     wireplumber.enable = true;
   };
 
+  services.pipewire.wireplumber.extraConfig."51-output-priorities" = {
+  "monitor.alsa.rules" = [
+    {
+      matches = [
+        {
+          "node.name" =
+            "alsa_output.pci-0000_03_00.6.analog-stereo";
+        }
+      ];
+
+      actions = {
+        update-props = {
+          "priority.session" = 1000;
+        };
+      };
+    }
+
+    {
+      matches = [
+        {
+          "node.name" =
+            "alsa_output.usb-Burr-Brown_from_TI_USB_Audio_CODEC-00.analog-stereo-output";
+        }
+      ];
+
+      actions = {
+        update-props = {
+          "priority.session" = 900;
+        };
+      };
+    }
+  ];
+};
+
   environment.systemPackages = with pkgs; [ pulseaudio micToggle ];
 }
