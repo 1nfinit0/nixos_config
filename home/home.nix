@@ -21,7 +21,7 @@
 
 		./desktop/hyprland.nix
 
-		./shell/zsh.nix
+		./shell
 		./fonts/fonts.nix
 
 		./packages.nix
