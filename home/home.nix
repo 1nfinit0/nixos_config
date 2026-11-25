@@ -19,7 +19,8 @@
 		./apps/latex/latex.nix
 		./apps/wine/wine.nix
 		./apps/qgis/qgis.nix
-		./apps/cisco/cisco.nix
+    ./apps/cisco/cisco.nix
+    ./apps/reaper/reaper.nix
 
 		./desktop/hyprland.nix
 
