@@ -21,7 +21,6 @@
 		./apps/qgis/qgis.nix
     ./apps/cisco/cisco.nix
     ./apps/reaper/reaper.nix
-    ./apps/steam/steam.nix
 
 		./desktop/hyprland.nix
 

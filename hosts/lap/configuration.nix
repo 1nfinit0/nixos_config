@@ -7,6 +7,7 @@
     ../../modules/system/network.nix
     ../../modules/system/audio.nix
     ../../modules/system/login.nix
+    ../../modules/system/steam.nix
     ../../modules/system/bluetooth.nix
     ../../modules/user/user.nix
     ../../modules/user/shell.nix
